@@ -1,0 +1,8 @@
+/SDK/
+/build/
+/out/
+/.vs/
+*.user
+*.suo
+*.log
+*.dmp
