@@ -5,7 +5,8 @@ microphone muted, subscribes to the mixed raw audio stream, and discards every
 audio frame after calculating a level statistic. It does not record audio to a
 file, transcribe it, send it elsewhere, or interact with the meeting.
 
-Current application version: **0.1.0**.
+Current application version: **0.1.1**. Verified against Zoom Meeting SDK for
+Windows **7.1.5.43953**.
 
 ## Important Zoom requirements
 
@@ -25,7 +26,7 @@ normally sufficient. See Zoom's [Windows SDK setup guide][windows-guide] and
 
 - Windows 10/11 x64
 - Visual Studio 2019 or newer with **Desktop development with C++**
-- CMake 3.21 or newer
+- CMake 3.20 or newer
 - A Zoom General App with Meeting SDK enabled
 - The wrapperless Zoom Meeting SDK for Windows (download requires a Zoom
   Marketplace developer login)
@@ -36,7 +37,17 @@ pre-generated JWT through an environment variable.
 
 ## SDK layout and build
 
-Extract the SDK into `SDK` (ignored by Git), so the project contains:
+The build automatically detects the SDK in the sibling directory used by this
+workspace:
+
+```text
+C:\dev\
+  zoom-audio-listener\
+  zoom-sdk-windows\
+```
+
+Alternatively, extract the SDK into `SDK` (ignored by Git), so the project
+contains:
 
 ```text
 SDK/
@@ -54,7 +65,7 @@ cmake --build build --config Release
 ctest --test-dir build -C Release --output-on-failure
 ```
 
-For an SDK stored elsewhere, configure with
+For an SDK stored anywhere else, configure with
 `-DZOOM_SDK_PATH=C:\path\to\zoom-sdk-windows-master`.
 
 The build copies all required Zoom DLLs beside the executable.

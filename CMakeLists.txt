@@ -1,6 +1,6 @@
-cmake_minimum_required(VERSION 3.21)
+cmake_minimum_required(VERSION 3.20)
 
-project(zoom_audio_listener VERSION 0.1.0 LANGUAGES CXX)
+project(zoom_audio_listener VERSION 0.1.1 LANGUAGES CXX)
 
 option(ZOOM_AUDIO_LISTENER_BUILD_BOT "Build the Zoom Meeting SDK executable" ON)
 option(ZOOM_AUDIO_LISTENER_BUILD_TESTS "Build unit tests" ON)
@@ -20,7 +20,11 @@ if(ZOOM_AUDIO_LISTENER_BUILD_BOT)
     message(FATAL_ERROR "The bot uses the Zoom Meeting SDK for Windows and must be built on Windows.")
   endif()
 
-  set(ZOOM_SDK_PATH "${CMAKE_CURRENT_SOURCE_DIR}/SDK" CACHE PATH
+  set(_ZOOM_SDK_DEFAULT "${CMAKE_CURRENT_SOURCE_DIR}/SDK")
+  if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/../zoom-sdk-windows")
+    set(_ZOOM_SDK_DEFAULT "${CMAKE_CURRENT_SOURCE_DIR}/../zoom-sdk-windows")
+  endif()
+  set(ZOOM_SDK_PATH "${_ZOOM_SDK_DEFAULT}" CACHE PATH
       "Path containing the Zoom Meeting SDK x64/h, x64/lib and x64/bin folders")
 
   if(CMAKE_SIZEOF_VOID_P EQUAL 8)
@@ -45,10 +49,12 @@ if(ZOOM_AUDIO_LISTENER_BUILD_BOT)
   target_include_directories(zoom_audio_listener PRIVATE "${ZOOM_SDK_ARCH_PATH}/h")
   target_link_libraries(zoom_audio_listener PRIVATE
     audio_level_meter
+    delayimp
     "${ZOOM_SDK_ARCH_PATH}/lib/sdk.lib")
 
   if(MSVC)
     target_compile_options(zoom_audio_listener PRIVATE /W4 /permissive- /EHsc)
+    target_link_options(zoom_audio_listener PRIVATE /DELAYLOAD:sdk.dll)
   endif()
 
   add_custom_command(TARGET zoom_audio_listener POST_BUILD

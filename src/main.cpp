@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <atomic>
 #include <chrono>
+#include <cstdio>
 #include <cstdint>
 #include <cstdlib>
 #include <iomanip>
@@ -15,11 +16,14 @@
 
 #include "audio_level_meter.h"
 #include "zoom_sdk.h"
+#include "auth_service_interface.h"
+#include "meeting_service_interface.h"
+#include "meeting_service_components/meeting_audio_interface.h"
+#include "meeting_service_components/meeting_participants_ctrl_interface.h"
+#include "meeting_service_components/meeting_recording_interface.h"
 #include "rawdata/rawdata_audio_helper_interface.h"
-#include "rawdata/zoom_sdk_raw_data_def.h"
-
-#define ZOOM_WIDEN_IMPL(value) L##value
-#define ZOOM_WIDEN(value) ZOOM_WIDEN_IMPL(value)
+#include "rawdata/zoom_rawdata_api.h"
+#include "zoom_sdk_raw_data_def.h"
 
 namespace {
 
@@ -60,16 +64,17 @@ struct Options {
 };
 
 void PrintUsage() {
-  std::wcout
-      << L"Zoom Audio Listener " << ZOOM_WIDEN(ZOOM_AUDIO_LISTENER_VERSION)
-      << L"\n\n"
-      << L"Usage:\n"
-      << L"  zoom_audio_listener.exe --meeting <number> [--name <display name>]\n\n"
-      << L"Environment variables (tokens are intentionally not accepted as CLI args):\n"
-      << L"  ZOOM_MEETING_SDK_JWT       Required Meeting SDK JWT\n"
-      << L"  ZOOM_MEETING_PASSCODE      Meeting passcode, if required\n"
-      << L"  ZOOM_MEETING_ZAK           Optional Zoom Access Key\n"
-      << L"  ZOOM_MEETING_OBF_TOKEN     Optional On Behalf Of token\n";
+  std::fputs(
+      "Zoom Audio Listener " ZOOM_AUDIO_LISTENER_VERSION "\n\n"
+      "Usage:\n"
+      "  zoom_audio_listener.exe --meeting <number> [--name <display name>]\n\n"
+      "Environment variables (tokens are intentionally not accepted as CLI args):\n"
+      "  ZOOM_MEETING_SDK_JWT       Required Meeting SDK JWT\n"
+      "  ZOOM_MEETING_PASSCODE      Meeting passcode, if required\n"
+      "  ZOOM_MEETING_ZAK           Optional Zoom Access Key\n"
+      "  ZOOM_MEETING_OBF_TOKEN     Optional On Behalf Of token\n",
+      stdout);
+  std::fflush(stdout);
 }
 
 Options ParseOptions(int argc, wchar_t** argv) {
@@ -168,6 +173,8 @@ class AuthDelegate final : public IAuthServiceEvent {
   void onLogout() override {}
   void onZoomIdentityExpired() override;
   void onZoomAuthIdentityExpired() override;
+  void onNotificationServiceStatus(SDKNotificationServiceStatus,
+                                   SDKNotificationServiceError) override {}
 
  private:
   ListenerApp& app_;
@@ -185,6 +192,7 @@ class MeetingDelegate final : public IMeetingServiceEvent {
   void onMeetingFullToWatchLiveStream(const zchar_t*) override {}
   void onUserNetworkStatusChanged(MeetingComponentType, ConnectionQuality,
                                   unsigned int, bool) override {}
+  void onAppSignalPanelUpdated(IMeetingAppSignalHandler*) override {}
 
  private:
   ListenerApp& app_;
@@ -200,6 +208,10 @@ class RecordingDelegate final : public IMeetingRecordingCtrlEvent {
   void onRequestCloudRecordingResponse(RequestStartCloudRecordingStatus) override {}
   void onLocalRecordingPrivilegeRequested(IRequestLocalRecordingPrivilegeHandler*) override {}
   void onStartCloudRecordingRequested(IRequestStartCloudRecordingHandler*) override {}
+  void onRecording2MP4Done(bool, int, const zchar_t*) override {}
+  void onRecording2MP4Processing(int) override {}
+  void onCustomizedLocalRecordingSourceNotification(
+      ICustomizedLocalRecordingLayoutHelper*) override {}
   void onCloudRecordingStorageFull(time_t) override {}
   void onEnableAndStartSmartRecordingRequested(
       IRequestEnableAndStartSmartRecordingHandler*) override {}
@@ -319,7 +331,7 @@ class ListenerApp {
       return;
     }
 
-    const SDKError permission = recording_controller_->CanStartRecording(false, 0);
+    const SDKError permission = recording_controller_->CanStartRawRecording();
     if (permission != SDKERR_SUCCESS) {
       std::cout << "Waiting for the host to grant local-recording permission...\n";
       const SDKError requested = recording_controller_->RequestLocalRecordingPrivilege();
